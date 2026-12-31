@@ -407,7 +407,7 @@ function renderList(){const L=S.emps;const c=k=>L.filter(e=>e.status===k).length
   const qi=document.getElementById('q');qi.oninput=()=>{S.q=qi.value;save();const p=qi.selectionStart;renderList();const n=document.getElementById('q');n.focus();n.setSelectionRange(p,p)}}
 function actBtns(e){const b=[];
   if(e.status==='draft')b.push(`<button class="btn sm" onclick="go('edit','${e.id}')">编辑</button>`,`<button class="btn sm primary" onclick="sendFlow('${e.id}')">发送签署</button>`);
-  if(e.status==='sent')b.push(`<button class="btn sm" onclick="loginInfo('${e.id}')">登录方式</button>`,`<button class="btn sm" onclick="go('edit','${e.id}')">修改</button>`);
+  if(e.status==='sent')b.push(...(DB?[`<button class="btn sm primary" onclick="smsFlow('${e.id}',this)">发短信</button>`]:[]),`<button class="btn sm" onclick="loginInfo('${e.id}')">登录方式</button>`,`<button class="btn sm" onclick="go('edit','${e.id}')">修改</button>`);
   if(e.status==='signed')b.push(`<button class="btn sm primary" onclick="csFlow('${e.id}')">核对并会签</button>`);
   if(e.status==='countersigned')b.push(`<button class="btn sm" onclick="downloadPdf(emp('${e.id}'),this)">下载 PDF</button>`,`<button class="btn sm" onclick="downloadDocx(emp('${e.id}'))">下载 Word</button>`);
   if(e.status==='draft'||e.status==='void')b.push(`<button class="btn sm" style="color:#e5484d" onclick="delFlow('${e.id}')">删除</button>`);
@@ -494,13 +494,17 @@ function modal(html,wide){const o=document.createElement('div');o.className='ov'
 function sendFlow(id){const e=emp(id);const m=needFields(e);if(m.length){toast('请先填写：'+m.join('、'));return go('edit',id)}doSend(id)}
 function doSend(id){if(DB)return DBX.send(id);const e=emp(id);{const sg=signerFor(e);e.csName=sg.name;e.csTitle=sg.title;e.csImg=sg.sig||null}e.status='sent';e.sentAt=nowStr();e.csAt=e.sentAt;log(e,'已发送签署，员工可用法定姓名 + 手机验证码登录');save();go('detail',id);loginInfo(id,true)}
 function portalURL(){return location.href.split(/[?#]/)[0]+'?sign'}
+function inviteMsg(e){return `Hi ${e.first}, your Neighbour Express employment agreement is ready to sign.\nOpen: ${portalURL()}\nLog in with your legal name (${fullName(e)}) and this phone number. We will text you a code.\n\n您好，您的 Neighbour Express 雇佣合同已可签署。打开上面的链接，用法定姓名和本手机号登录，系统会发验证码。`}
+const SMS_ERR={sms_not_configured:'短信服务还没配置好（缺 Twilio 密钥）',twilio:'短信服务商拒绝发送',forbidden:'没有权限',not_sent:'合同不是待签署状态',bad_text:'短信内容必须包含签署链接'};
+async function smsFlow(id,btn,text){const e=emp(id);if(btn){btn.disabled=true;btn.textContent='发送中…'}const r=await DBX.smsInvite(id,text||inviteMsg(e));if(btn){btn.disabled=false;btn.textContent='发短信'}if(r.sent)toast('✓ 短信已发到 '+fmtPhone(e.phone));else toast('短信没发出去：'+(SMS_ERR[r.error]||r.error||'未知错误')+(r.detail?'（'+r.detail+'）':''));return r}
 function loginInfo(id,fresh){const e=emp(id);const msg=`Hi ${e.first}, your Neighbour Express employment agreement is ready to sign.\nOpen: ${portalURL()}\nLog in with your legal name (${fullName(e)}) and this phone number. We will text you a code.\n\n您好，您的 Neighbour Express 雇佣合同已可签署。打开上面的链接，用法定姓名和本手机号登录，系统会发验证码。`;
   const o=modal(`<h2>${fresh?'✓ 已发送签署':'员工登录方式'}</h2><p class="sub">员工打开签署入口，输入<b>法定姓名 ${esc(fullName(e))}</b> + <b>手机号 ${esc(fmtPhone(e.phone))}</b>，收到短信验证码后登录签名。</p>
    <label>发给员工的短信 / 邮件内容</label><textarea id="li_t" rows="7" style="width:100%;font-size:13px">${esc(msg)}</textarea>
-   <p class="demo" style="margin-top:10px">${DB?'系统不会自动发这条通知，请点「复制内容」用微信、短信或邮件发给员工。员工登录时，验证码短信会自动发到他的手机。':'演示版不会真的发短信。正式版接短信服务后，点「发送」即发到员工手机。'}</p>
-   <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="li_c">复制内容</button><button class="btn hr-only-demo" id="li_o">打开员工入口试一下</button><button class="btn primary" id="li_x">完成</button></div>`);
+   <p class="demo" id="li_s" style="margin-top:10px">${DB?(fresh?'正在发短信到 '+esc(fmtPhone(e.phone))+' …':'点「发短信」把上面的内容发到员工手机；也可以复制后用微信或邮件发。'):'演示版不会真的发短信。正式版点「发送」即发到员工手机。'}</p>
+   <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="li_c">复制内容</button>${DB?'<button class="btn" id="li_sms">发短信</button>':''}<button class="btn hr-only-demo" id="li_o">打开员工入口试一下</button><button class="btn primary" id="li_x">完成</button></div>`);
   o.querySelector('#li_c').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(msg).then(()=>toast('已复制'),()=>toast('请手动复制'))};
-  o.querySelector('#li_o').onclick=()=>{o.remove();S.session=null;go('portal')};o.querySelector('#li_x').onclick=()=>o.remove()}
+  o.querySelector('#li_o').onclick=()=>{o.remove();S.session=null;go('portal')};o.querySelector('#li_x').onclick=()=>o.remove();
+  if(DB){const st=o.querySelector('#li_s'),bt=o.querySelector('#li_sms');const go2=async()=>{bt.disabled=true;st.textContent='正在发短信到 '+fmtPhone(e.phone)+' …';const r=await DBX.smsInvite(id,o.querySelector('#li_t').value);bt.disabled=false;bt.textContent='重新发短信';st.textContent=r.sent?'✓ 短信已发到 '+fmtPhone(e.phone)+'。员工打开链接登录时会再收到一条验证码短信。':'短信没发出去：'+(SMS_ERR[r.error]||r.error||'未知错误')+(r.detail?'（'+r.detail+'）':'')+'。可以先复制内容用微信发。'};bt.onclick=go2;if(fresh)go2()}}
 async function csFlow(id){const e=emp(id);const sg=signerFor(e);
   const o=modal(`<h2>核对并会签 · ${esc(fullName(e))}</h2><p class="sub">员工已于 ${esc(e.signedAt)} 签署。请核对合同后以公司名义会签。</p>${pvHTML('cs_pv')}
    <div class="row" style="justify-content:space-between;margin-top:14px;flex-wrap:wrap;gap:10px"><div class="sigline-pv"><span>公司签署人：<b>${esc(sg.name)}</b> · ${esc(sg.title)}</span>${sg.sig?`<img src="${sg.sig}" alt="">`:'<span class="pill warn">未上传签名图，将用 /s/ 姓名</span>'}</div>
@@ -616,7 +620,7 @@ const DBX=(()=>{if(!DB)return {};
   let ME=null;
   const ts=v=>{if(!v)return null;const d=new Date(v);return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16).replace('T',' ')};
   const phoneDb=p=>{let d=digits(p);if(d.length===10)d='1'+d;return d};
-  const KIND={created:'HR 建立员工合同信息',updated:'HR 修改了合同信息',sent:'已发送签署，员工可用法定姓名 + 手机验证码登录',login:'员工通过手机验证码登录',signed:'员工已签署，合同完成',countersigned:'公司会签',void:'合同已作废',reissued:'复制重新发起',note:''};
+  const KIND={created:'HR 建立员工合同信息',updated:'HR 修改了合同信息',sent:'已发送签署，员工可用法定姓名 + 手机验证码登录',login:'员工通过手机验证码登录',signed:'员工已签署，合同完成',countersigned:'公司会签',void:'合同已作废',reissued:'复制重新发起',sms_invite:'已发短信通知员工签署',note:''};
   function fromRow(r,evs){const m=r.custom_meta||{};return {id:r.id,code:r.emp_code,first:r.first_name,last:r.last_name,phone:fmtPhone(String(r.phone).slice(1)),email:r.email||'',hub:r.hub,prov:r.prov,role:r.role,jobTitle:r.job_title||'',startDate:r.start_date||'',priorService:r.prior_service||'',empStatus:r.emp_status||'',hourlyRate:r.hourly_rate??'',annualSalary:r.annual_salary??'',drvPos:r.drv_pos||'',vehicle:r.vehicle||'',tplMode:r.tpl_mode,
     custom:r.custom_path?{path:r.custom_path,name:r.custom_name||m.name||'custom.docx',size:m.size||0,at:m.at||'',tokens:m.tokens||0,hasSig:!!m.hasSig}:null,
     status:r.status,created:ts(r.created_at),sentAt:ts(r.sent_at),signedAt:ts(r.signed_at),signName:r.sign_name,sigImg:r.sig_img,priorWorks:r.prior_works,sigMode:r.sig_mode,csAt:ts(r.cs_at),csName:r.cs_name,csTitle:r.cs_title,csImg:r.cs_img,
@@ -685,6 +689,7 @@ const DBX=(()=>{if(!DB)return {};
     async reissue(id){const e=emp(id);const row={...toRow(e),id:crypto.randomUUID(),created_by:ME.id,status:'draft'};if(e.custom){row.custom_path=e.custom.path;row.custom_name=e.custom.name;row.custom_meta={name:e.custom.name,size:e.custom.size,at:e.custom.at,tokens:e.custom.tokens,hasSig:e.custom.hasSig}}
       const r=await hr.from('contracts').insert(row);if(r.error)return fail(r.error);await event(row.id,'reissued','由 '+(e.code||'')+' 复制');await refresh(['edit',row.id])},
     async saveSigner(hub,d){const r=await hr.from('signers').upsert({hub,name:d.name,title:d.title,sig:d.sig||null,updated_at:new Date().toISOString()});if(r.error)return fail(r.error);toast('已保存');await loadSigners(hr);renderSigners()},
+    async smsInvite(id,text){try{const {data,error}=await hr.functions.invoke('send-invite',{body:{id,text}});if(error){let b={};try{b=await error.context.json()}catch(x){}return {error:b.error||'server',detail:b.detail}}return data||{}}catch(x){return {error:'server'}}},
     async requestCode(name,phone){try{const {data,error}=await emp.functions.invoke('request-code',{body:{name,phone}});if(error)return {error:'sms_unavailable'};return data&&data.sent?{}:{error:(data&&data.error)||'sms_unavailable'}}catch(e){return {error:'sms_unavailable'}}},
     async verify(phone,code){const {data,error}=await emp.auth.verifyOtp({phone:'+'+phoneDb(phone),token:code,type:'sms'});if(error||!data.session)return false;
       const r=await emp.from('contracts').select('*').in('status',['sent','signed','countersigned']).order('created_at',{ascending:false}).limit(1);if(!r.data||!r.data[0]){await emp.auth.signOut();return false}
