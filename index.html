@@ -497,7 +497,7 @@ function portalURL(){return location.href.split(/[?#]/)[0]+'?sign'}
 function loginInfo(id,fresh){const e=emp(id);const msg=`Hi ${e.first}, your Neighbour Express employment agreement is ready to sign.\nOpen: ${portalURL()}\nLog in with your legal name (${fullName(e)}) and this phone number. We will text you a code.\n\n您好，您的 Neighbour Express 雇佣合同已可签署。打开上面的链接，用法定姓名和本手机号登录，系统会发验证码。`;
   const o=modal(`<h2>${fresh?'✓ 已发送签署':'员工登录方式'}</h2><p class="sub">员工打开签署入口，输入<b>法定姓名 ${esc(fullName(e))}</b> + <b>手机号 ${esc(fmtPhone(e.phone))}</b>，收到短信验证码后登录签名。</p>
    <label>发给员工的短信 / 邮件内容</label><textarea id="li_t" rows="7" style="width:100%;font-size:13px">${esc(msg)}</textarea>
-   <p class="demo" style="margin-top:10px">演示版不会真的发短信。正式版接短信服务后，点「发送」即发到员工手机。</p>
+   <p class="demo" style="margin-top:10px">${DB?'系统不会自动发这条通知，请点「复制内容」用微信、短信或邮件发给员工。员工登录时，验证码短信会自动发到他的手机。':'演示版不会真的发短信。正式版接短信服务后，点「发送」即发到员工手机。'}</p>
    <div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn" id="li_c">复制内容</button><button class="btn hr-only-demo" id="li_o">打开员工入口试一下</button><button class="btn primary" id="li_x">完成</button></div>`);
   o.querySelector('#li_c').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(msg).then(()=>toast('已复制'),()=>toast('请手动复制'))};
   o.querySelector('#li_o').onclick=()=>{o.remove();S.session=null;go('portal')};o.querySelector('#li_x').onclick=()=>o.remove()}
