@@ -175,7 +175,7 @@ main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
 .cs-top h1,.login h1{display:block;padding:0;border:0;letter-spacing:-.01em}
 .cs-top h1{margin:0;font:800 28px var(--f-display)}
 .cs-top p{margin:4px 0 0;color:var(--muted)}
-.cs-kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
+.cs-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
 @media(max-width:820px){.cs-kpis{grid-template-columns:repeat(2,1fr)}}
 .cs-k{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer;border-left:4px solid var(--line)}
 .cs-k.on{outline:2px solid var(--green)}
@@ -405,9 +405,9 @@ function render(){const t=S.tab;document.querySelectorAll('#nav button[data-tab]
 
 /* ======================= HR：列表 ======================= */
 function renderList(){const L=S.emps;const c=k=>L.filter(e=>e.status===k).length;
-  const ks=[['all','全部',L.filter(e=>e.status!=='void').length,'var(--line)'],['draft','草稿',c('draft'),'#8b95a7'],['sent','待员工签署',c('sent'),'#e2ab4f'],['signed','待公司会签',c('signed'),'#6c8fd8'],['countersigned','已完成',c('countersigned'),'#72c06c']];
+  const ks=[['all','全部',L.filter(e=>e.status!=='void').length,'var(--line)'],['draft','草稿',c('draft'),'#8b95a7'],['sent','待员工签署',c('sent'),'#e2ab4f'],...(c('signed')?[['signed','待公司会签',c('signed'),'#6c8fd8']]:[]),['countersigned','已完成',c('countersigned'),'#72c06c']];
   const q=normName(S.q);const rows=L.filter(e=>(S.f==='all'?e.status!=='void':e.status===S.f)&&(!q||normName(fullName(e)+' '+e.id+' '+e.hub+' '+(e.jobTitle||'')).includes(q)||digits(e.phone).includes(digits(S.q)||'#')));
-  app.innerHTML=`<div class="cs-top"><div><h1>员工合同</h1><p>HR 在后台填写员工信息 → 发送签署 → 员工用法定姓名 + 手机验证码登录签名 → 公司会签</p></div><div class="row"><button class="btn hr-only-demo" onclick="go('portal')">员工签署入口 ↗</button><button class="btn primary" onclick="go('new')">＋ 新建员工合同</button></div></div>
+  app.innerHTML=`<div class="cs-top"><div><h1>员工合同</h1><p>HR 在后台填写员工信息 → 发送签署 → 员工用法定姓名 + 手机验证码登录签名 → 合同完成</p></div><div class="row"><button class="btn hr-only-demo" onclick="go('portal')">员工签署入口 ↗</button><button class="btn primary" onclick="go('new')">＋ 新建员工合同</button></div></div>
   <div class="cs-kpis">${ks.map(([k,l,n,col])=>`<div class="cs-k ${S.f===k?'on':''}" style="border-left-color:${col}" onclick="S.f='${k}';save();render()"><div class="l">${l}</div><div class="n">${n}</div></div>`).join('')}</div>
   <div class="card"><div class="cs-tools"><input id="q" placeholder="搜索姓名 / 手机 / 编号 / 口岸" value="${esc(S.q)}"><span class="muted" style="font-size:13px">${rows.length} 条</span></div>
   <div class="tbl-wrap"><table class="cs-t"><tr><th>编号</th><th>员工</th><th>口岸</th><th>岗位</th><th>合同</th><th>状态</th><th style="text-align:right">操作</th></tr>
